@@ -11,6 +11,8 @@ longer on disk, list them by priority, and get them back.
 | File | What it does |
 |---|---|
 | `find_missing.py` | Compares the library XML with the audio files still on disk and lists what is missing, most-loved first |
+| `get_links.py` | Searches YouTube for each missing track and saves the best-matching link |
+| `download.py` | Downloads those links as MP3 into `Artist\Year - Album\NN - Song.mp3`, tagged from the library |
 | `split_xml.py` | Splits a large library XML into ~30 MB chunks |
 | `extract_links.py` | Turns one chunk into a plain `Artist - Title  [Album]` list |
 
@@ -50,6 +52,63 @@ It creates an `output` folder with:
 A track counts as "on disk" only when a file with the same name and the same
 size exists. Tracks with a similarly named file of a different size stay in
 the missing list, with the file shown in the `Note` column.
+
+### Then: find links
+
+`get_links.py` and `download.py` need `yt-dlp`, installed in a local
+virtual environment, and `ffmpeg` on the PATH:
+
+```
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install yt-dlp
+```
+
+```
+.venv\Scripts\python.exe get_links.py                 # missing tracks rated 4-5 stars
+.venv\Scripts\python.exe get_links.py --min-rating 3  # include 3-star tracks
+```
+
+It searches YouTube for `Artist - Title`. Among the results whose length and
+title match the original track it prefers official uploads (`Artist - Topic`
+and the artist's own channel), since YouTube serves every video at the same
+bit rates and the uploader's source is what decides the quality. Use
+`--refresh` to search again and replace earlier links. Nothing is downloaded.
+It writes to `output`:
+
+- `links.csv` — every track with its link, video title, channel and match label
+- `links.txt` — the confident URLs only, one per line
+- `links_to_check.txt` — tracks not found or with a doubtful match
+
+Re-running skips tracks that already have a link.
+
+### Then: download into the library layout
+
+```
+.venv\Scripts\python.exe download.py --dry-run   # show where each file would go
+.venv\Scripts\python.exe download.py --limit 3   # small test
+.venv\Scripts\python.exe download.py             # everything with a confident match
+```
+
+Files go to `C:\Users\<you>\Music\Restored` (change with `--dest`) as:
+
+```
+Artist Name\1980 - Album Name\01 - Song Name.mp3
+```
+
+Artist, album, year, track number and genre come from the iTunes library and
+are also written into the MP3 tags.
+
+| Case | Result |
+|---|---|
+| No year | `Album Name` without the year prefix |
+| No track number | `Song Name.mp3` without the number prefix |
+| No album | folder named `Unknown Album` |
+| `/` `\` `:` in a name | replaced with `-` |
+| `?` `*` `"` `<` `>` `\|` in a name | removed |
+| Compilations | filed under the album artist |
+
+Files that already exist are skipped, so it is safe to re-run. Results are
+logged to `output\download_log.csv`.
 
 ## Option B — Step by step by chunks (original workflow)
 

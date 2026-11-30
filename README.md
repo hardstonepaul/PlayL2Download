@@ -13,6 +13,7 @@ longer on disk, list them by priority, and get them back.
 | `find_missing.py` | Compares the library XML with the audio files still on disk and lists what is missing, most-loved first |
 | `get_links.py` | Searches YouTube for each missing track and saves the best-matching link |
 | `download.py` | Downloads those links as MP3 into `Artist\Year - Album\NN - Song.mp3`, tagged from the library |
+| `manual_list.py` | Lists the tracks that could not be restored automatically, with the problem, a search link and the path to save each one to |
 | `split_xml.py` | Splits a large library XML into ~30 MB chunks |
 | `extract_links.py` | Turns one chunk into a plain `Artist - Title  [Album]` list |
 

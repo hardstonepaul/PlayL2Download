@@ -1,0 +1,142 @@
+"""
+manual_list.py
+──────────────
+Lists the tracks that could not be restored automatically, so they can be
+downloaded by hand.
+
+A track is on the list when:
+  - its download failed (for example an age-restricted video), or
+  - no link was found, or
+  - the link found is doubtful (length or title differs from the original)
+
+Reads   output/links.csv, output/missing_tracks.csv, output/download_log.csv
+Writes  output/manual_download.csv   one row per track, most-loved first
+        output/manual_download.txt   the same list, easier to read
+
+For each track it gives the problem, the doubtful or blocked link (if any),
+a ready-made YouTube search link, and the exact file path the track should
+be saved to so it sits with the automatically restored ones.
+
+Usage:
+  python manual_list.py
+  python manual_list.py --dest "E:\\Music"
+"""
+import argparse
+import csv
+import os
+import sys
+from urllib.parse import quote_plus
+
+from download import target_path
+
+FIELDS = ["Rating", "Plays", "Artist", "Title", "Album", "Year", "Track", "Minutes",
+          "Problem", "Link Tried", "Video Title", "Video Minutes", "Search", "Save As"]
+
+
+def key(r):
+    return (r["Artist"], r["Title"], r["Album"])
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--links", default=os.path.join("output", "links.csv"))
+    ap.add_argument("--missing", default=os.path.join("output", "missing_tracks.csv"))
+    ap.add_argument("--log", default=os.path.join("output", "download_log.csv"))
+    ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), "Music", "Restored"))
+    ap.add_argument("--out-dir", default="output")
+    args = ap.parse_args()
+
+    for p in (args.links, args.missing):
+        if not os.path.exists(p):
+            sys.exit(f"ERROR: {p} not found. Run find_missing.py and get_links.py first.")
+
+    with open(args.missing, newline="", encoding="utf-8-sig") as f:
+        meta = {}
+        for r in csv.DictReader(f):
+            meta.setdefault(key(r), r)
+
+    # Last logged status per track: a later success cancels an earlier failure.
+    failures = {}
+    if os.path.exists(args.log):
+        with open(args.log, newline="", encoding="utf-8-sig") as f:
+            for r in csv.DictReader(f):
+                if r["Status"] == "FAILED":
+                    failures[key(r)] = r["Error"]
+                else:
+                    failures.pop(key(r), None)
+
+    rows = []
+    with open(args.links, newline="", encoding="utf-8-sig") as f:
+        for link in csv.DictReader(f):
+            k = key(link)
+            m = meta.get(k) or {"Artist": link["Artist"], "Title": link["Title"], "Album": link["Album"],
+                                "Album Artist": link["Artist"], "Year": "", "Track": "", "Genre": ""}
+            save_as = target_path(args.dest, m)
+            if os.path.exists(save_as):
+                continue  # already restored, by the script or by hand
+
+            if link["Match"] in ("good", "close"):
+                if k not in failures:
+                    continue  # confident link that simply has not been downloaded yet
+                err = failures[k]
+                if "confirm your age" in err:
+                    problem = "Age-restricted video (needs a signed-in account)"
+                elif "unavailable" in err.lower() or "private" in err.lower():
+                    problem = "Video unavailable or private"
+                else:
+                    problem = "Download failed: " + err[:80]
+            elif link["Match"] == "NOT FOUND":
+                problem = "No result found"
+            elif "length" in link["Match"]:
+                problem = "Doubtful match: length differs from the original"
+            elif "title" in link["Match"]:
+                problem = "Doubtful match: title differs from the original"
+            else:
+                problem = link["Match"]
+
+            query = f"{link['Artist']} {link['Title']}".strip()
+            rows.append({
+                "Rating": link["Rating"], "Plays": link["Plays"],
+                "Artist": link["Artist"], "Title": link["Title"], "Album": link["Album"],
+                "Year": m.get("Year", ""), "Track": m.get("Track", ""), "Minutes": link["Minutes"],
+                "Problem": problem,
+                "Link Tried": link["URL"], "Video Title": link.get("Video Title", ""),
+                "Video Minutes": link.get("Video Minutes", ""),
+                "Search": "https://www.youtube.com/results?search_query=" + quote_plus(query),
+                "Save As": save_as,
+            })
+
+    rows.sort(key=lambda r: (-int(r["Rating"] or 0), -int(r["Plays"] or 0), r["Artist"].lower(), r["Album"].lower()))
+
+    os.makedirs(args.out_dir, exist_ok=True)
+    csv_path = os.path.join(args.out_dir, "manual_download.csv")
+    with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
+        w = csv.DictWriter(f, fieldnames=FIELDS)
+        w.writeheader()
+        w.writerows(rows)
+
+    txt_path = os.path.join(args.out_dir, "manual_download.txt")
+    with open(txt_path, "w", encoding="utf-8") as f:
+        f.write(f"Tracks to download by hand: {len(rows)}\n")
+        f.write("Save each file at the path shown so it sits with the restored ones.\n")
+        for r in rows:
+            stars = "*" * int(r["Rating"] or 0)
+            f.write(f"\n{r['Artist']} - {r['Title']}  [{r['Album'] or 'no album'}]  "
+                    f"{r['Minutes']} min  {stars}  plays: {r['Plays']}\n")
+            f.write(f"  Problem:  {r['Problem']}\n")
+            if r["Link Tried"]:
+                f.write(f"  Tried:    {r['Link Tried']}  ({r['Video Title'][:60]}, {r['Video Minutes']} min)\n")
+            f.write(f"  Search:   {r['Search']}\n")
+            f.write(f"  Save as:  {r['Save As']}\n")
+
+    counts = {}
+    for r in rows:
+        counts[r["Problem"].split(":")[0]] = counts.get(r["Problem"].split(":")[0], 0) + 1
+    print(f"Tracks to download by hand: {len(rows)}")
+    for k in sorted(counts, key=counts.get, reverse=True):
+        print(f"{counts[k]:>6}  {k}")
+    print(f"\nWrote {csv_path}\nWrote {txt_path}")
+
+
+if __name__ == "__main__":
+    main()

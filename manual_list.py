@@ -12,6 +12,7 @@ A track is on the list when:
 Reads   output/links.csv, output/missing_tracks.csv, output/download_log.csv
 Writes  output/manual_download.csv   one row per track, most-loved first
         output/manual_download.txt   the same list, easier to read
+        output/manual_links.txt      the links only, one per line (paste into MediaHuman)
 
 For each track it gives the problem, the doubtful or blocked link (if any),
 a ready-made YouTube search link, and the exact file path the track should
@@ -129,6 +130,15 @@ def main():
             f.write(f"  Search:   {r['Search']}\n")
             f.write(f"  Save as:  {r['Save As']}\n")
 
+    # Plain URL list to paste into MediaHuman: one link per line, no duplicates.
+    links_path = os.path.join(args.out_dir, "manual_links.txt")
+    seen = set()
+    with open(links_path, "w", encoding="utf-8") as f:
+        for r in rows:
+            if r["Link Tried"] and r["Link Tried"] not in seen:
+                seen.add(r["Link Tried"])
+                f.write(r["Link Tried"] + "\n")
+
     counts = {}
     for r in rows:
         counts[r["Problem"].split(":")[0]] = counts.get(r["Problem"].split(":")[0], 0) + 1
@@ -136,6 +146,7 @@ def main():
     for k in sorted(counts, key=counts.get, reverse=True):
         print(f"{counts[k]:>6}  {k}")
     print(f"\nWrote {csv_path}\nWrote {txt_path}")
+    print(f"Wrote {links_path}  ({len(seen)} links, {sum(1 for r in rows if not r['Link Tried'])} tracks have no link)")
 
 
 if __name__ == "__main__":

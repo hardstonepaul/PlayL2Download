@@ -111,6 +111,20 @@ are also written into the MP3 tags.
 Files that already exist are skipped, so it is safe to re-run. Results are
 logged to `output\download_log.csv`.
 
+### Then: list what is left for a manual download
+
+```
+.venv\Scripts\python.exe manual_list.py
+```
+
+It writes to `output`:
+
+- `manual_download.csv` / `manual_download.txt` — each track that was not restored, with the problem, the link tried, a search link and the path to save it to
+- `manual_links.txt` — the links only, one per line, ready to paste into MediaHuman
+
+Most of those links are doubtful matches (length or title differs from the
+original), so check each one before keeping the file.
+
 ## Option B — Step by step by chunks (original workflow)
 
 ### Step 1 — Copy your iTunes XML here

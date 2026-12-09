@@ -25,10 +25,11 @@ Usage:
 import argparse
 import csv
 import os
+import re
 import sys
 from urllib.parse import quote_plus
 
-from download import target_path
+from download import clean, target_path
 
 FIELDS = ["Rating", "Plays", "Artist", "Title", "Album", "Year", "Track", "Minutes",
           "Problem", "Link Tried", "Video Title", "Video Minutes", "Search", "Save As"]
@@ -36,6 +37,27 @@ FIELDS = ["Rating", "Plays", "Artist", "Title", "Album", "Year", "Track", "Minut
 
 def key(r):
     return (r["Artist"], r["Title"], r["Album"])
+
+
+_artist_files = {}
+
+
+def filed_in_an_album(dest, m):
+    """True when a track with no album in the library was saved by hand inside one of
+    the artist's album folders, e.g. "Artist\\2012 - Album\\05 - Title (English).mp3".
+    The file name must start with the library title, followed by a non-letter
+    (so "Song" does not match "Song2020")."""
+    if m.get("Album"):
+        return False
+    artist_dir = os.path.join(dest, clean(m.get("Album Artist") or m["Artist"], "Unknown Artist"))
+    if artist_dir not in _artist_files:
+        names = []
+        for root, _dirs, files in os.walk(artist_dir):
+            names += [re.sub(r"^\d+\s*-\s*", "", os.path.splitext(f)[0]).casefold() for f in files if f.lower().endswith(".mp3")]
+        _artist_files[artist_dir] = names
+    title = clean(m["Title"]).casefold()
+    return bool(title) and any(n.startswith(title) and not n[len(title):len(title) + 1].isalnum()
+                               for n in _artist_files[artist_dir])
 
 
 def main():
@@ -73,7 +95,7 @@ def main():
             m = meta.get(k) or {"Artist": link["Artist"], "Title": link["Title"], "Album": link["Album"],
                                 "Album Artist": link["Artist"], "Year": "", "Track": "", "Genre": ""}
             save_as = target_path(args.dest, m)
-            if os.path.exists(save_as):
+            if os.path.exists(save_as) or filed_in_an_album(args.dest, m):
                 continue  # already restored, by the script or by hand
 
             if link["Match"] in ("good", "close"):

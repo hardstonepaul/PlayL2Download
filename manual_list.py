@@ -7,12 +7,14 @@ downloaded by hand.
 A track is on the list when:
   - its download failed (for example an age-restricted video), or
   - no link was found, or
-  - the link found is doubtful (length or title differs from the original)
+  - the link found is doubtful (length or title differs from the original), or
+  - with --include-pending: it has a good link but is not downloaded yet
 
 Reads   output/links.csv, output/missing_tracks.csv, output/download_log.csv
 Writes  output/manual_download.csv   one row per track, most-loved first
         output/manual_download.txt   the same list, easier to read
         output/manual_links.txt      the links only, one per line (paste into MediaHuman)
+        output/pending_links.txt     only the good links not downloaded yet (--include-pending)
 
 For each track it gives the problem, the doubtful or blocked link (if any),
 a ready-made YouTube search link, and the exact file path the track should
@@ -21,6 +23,7 @@ be saved to so it sits with the automatically restored ones.
 Usage:
   python manual_list.py
   python manual_list.py --dest "E:\\Music"
+  python manual_list.py --include-pending   # when download.py will not be run again
 """
 import argparse
 import csv
@@ -34,12 +37,25 @@ from download import clean, target_path
 FIELDS = ["Rating", "Plays", "Artist", "Title", "Album", "Year", "Track", "Minutes",
           "Problem", "Link Tried", "Video Title", "Video Minutes", "Search", "Save As"]
 
+PENDING = "Not downloaded yet (good link)"
+
 
 def key(r):
     return (r["Artist"], r["Title"], r["Album"])
 
 
 _artist_files = {}
+
+
+def saved_under_real_title(save_as, m):
+    """True when a library track with a placeholder title ("Track 05") was saved by
+    hand under its real title in the same album folder: "05 - Real Title.mp3"."""
+    track = str(m.get("Track") or "").strip()
+    if not track.isdigit() or not re.fullmatch(r"(track|pista)\s*\d+", m["Title"].strip(), re.I):
+        return False
+    folder = os.path.dirname(save_as)
+    prefix = f"{int(track):02d} - "
+    return os.path.isdir(folder) and any(f.startswith(prefix) and f.lower().endswith(".mp3") for f in os.listdir(folder))
 
 
 def filed_in_an_album(dest, m):
@@ -67,6 +83,8 @@ def main():
     ap.add_argument("--log", default=os.path.join("output", "download_log.csv"))
     ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), "Music", "Restored"))
     ap.add_argument("--out-dir", default="output")
+    ap.add_argument("--include-pending", action="store_true",
+                    help="also list tracks with a good link that were not downloaded yet")
     args = ap.parse_args()
 
     for p in (args.links, args.missing):
@@ -95,14 +113,17 @@ def main():
             m = meta.get(k) or {"Artist": link["Artist"], "Title": link["Title"], "Album": link["Album"],
                                 "Album Artist": link["Artist"], "Year": "", "Track": "", "Genre": ""}
             save_as = target_path(args.dest, m)
-            if os.path.exists(save_as) or filed_in_an_album(args.dest, m):
+            if os.path.exists(save_as) or filed_in_an_album(args.dest, m) or saved_under_real_title(save_as, m):
                 continue  # already restored, by the script or by hand
 
             if link["Match"] in ("good", "close"):
-                if k not in failures:
-                    continue  # confident link that simply has not been downloaded yet
-                err = failures[k]
-                if "confirm your age" in err:
+                err = failures.get(k, "")
+                if not err or "not a bot" in err:
+                    # never tried, or YouTube was blocking: nothing wrong with the link
+                    if not args.include_pending:
+                        continue
+                    problem = PENDING
+                elif "confirm your age" in err:
                     problem = "Age-restricted video (needs a signed-in account)"
                 elif "unavailable" in err.lower() or "private" in err.lower():
                     problem = "Video unavailable or private"
@@ -160,6 +181,13 @@ def main():
             if r["Link Tried"] and r["Link Tried"] not in seen:
                 seen.add(r["Link Tried"])
                 f.write(r["Link Tried"] + "\n")
+
+    if args.include_pending:
+        pending = list(dict.fromkeys(r["Link Tried"] for r in rows if r["Problem"] == PENDING and r["Link Tried"]))
+        pending_path = os.path.join(args.out_dir, "pending_links.txt")
+        with open(pending_path, "w", encoding="utf-8") as f:
+            f.writelines(u + "\n" for u in pending)
+        print(f"Wrote {pending_path}  ({len(pending)} links)")
 
     counts = {}
     for r in rows:

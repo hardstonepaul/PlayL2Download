@@ -133,7 +133,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--links", default=os.path.join("output", "links.csv"))
     ap.add_argument("--missing", default=os.path.join("output", "missing_tracks.csv"))
-    ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), "Music", "Restored"))
+    ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), "Music"))
     ap.add_argument("--out-dir", default="output")
     ap.add_argument("--dry-run", action="store_true", help="show target paths, download nothing")
     ap.add_argument("--include-check", action="store_true", help="also download doubtful matches")

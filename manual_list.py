@@ -81,7 +81,7 @@ def main():
     ap.add_argument("--links", default=os.path.join("output", "links.csv"))
     ap.add_argument("--missing", default=os.path.join("output", "missing_tracks.csv"))
     ap.add_argument("--log", default=os.path.join("output", "download_log.csv"))
-    ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), "Music", "Restored"))
+    ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), "Music"))
     ap.add_argument("--out-dir", default="output")
     ap.add_argument("--include-pending", action="store_true",
                     help="also list tracks with a good link that were not downloaded yet")

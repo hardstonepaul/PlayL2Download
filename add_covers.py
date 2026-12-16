@@ -17,7 +17,7 @@ For each album folder that has songs without a cover:
   When the online match gives a year or genre and the song has none, those
   tags are filled in too. Existing tags are never overwritten.
 
-"Unknown Album" folders and _Duplicates are skipped. Songs changed in the last
+"Unknown Album", _Duplicates, Restored, iTunes and Playlists folders are skipped. Songs changed in the last
 few minutes are skipped, so it is safe to run while download.py is running.
 
 Usage:
@@ -47,7 +47,7 @@ import urllib.parse
 import urllib.request
 
 USER_AGENT = "RestoreMusic-covers/1.0 (personal library restore script)"
-SKIP_FOLDERS = {"_Duplicates", "Unknown Album"}
+SKIP_FOLDERS = {"_Duplicates", "Unknown Album", "Restored", "iTunes", "Playlists"}
 RECENT_SECONDS = 300
 COVER_NAMES = ("cover.jpg", "folder.jpg", "cover.png", "folder.png", "front.jpg")
 
@@ -255,7 +255,7 @@ def embed(song, cover, extra_tags):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), "Music", "Restored"))
+    ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), "Music"))
     ap.add_argument("--out-dir", default="output")
     ap.add_argument("--dry-run", action="store_true", help="show what would be done, change nothing")
     ap.add_argument("--offline", action="store_true", help="only reuse covers already in the folder")

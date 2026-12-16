@@ -90,7 +90,7 @@ Re-running skips tracks that already have a link.
 .venv\Scripts\python.exe download.py             # everything with a confident match
 ```
 
-Files go to `C:\Users\<you>\Music\Restored` (change with `--dest`) as:
+Files go to `C:\Users\<you>\Music` (change with `--dest`) as:
 
 ```
 Artist Name\1980 - Album Name\01 - Song Name.mp3

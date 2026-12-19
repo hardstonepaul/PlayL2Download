@@ -11,6 +11,8 @@ A track is on the list when:
   - with --include-pending: it has a good link but is not downloaded yet
 
 Reads   output/links.csv, output/missing_tracks.csv, output/download_log.csv
+        output/rejected_links.csv    optional: links that turned out to be the wrong
+                                     song (Artist, Title, Album, URL); not offered again
 Writes  output/manual_download.csv   one row per track, most-loved first
         output/manual_download.txt   the same list, easier to read
         output/manual_links.txt      the links only, one per line (paste into MediaHuman)
@@ -81,6 +83,7 @@ def main():
     ap.add_argument("--links", default=os.path.join("output", "links.csv"))
     ap.add_argument("--missing", default=os.path.join("output", "missing_tracks.csv"))
     ap.add_argument("--log", default=os.path.join("output", "download_log.csv"))
+    ap.add_argument("--rejected", default=os.path.join("output", "rejected_links.csv"))
     ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), "Music"))
     ap.add_argument("--out-dir", default="output")
     ap.add_argument("--include-pending", action="store_true",
@@ -105,6 +108,12 @@ def main():
                     failures[key(r)] = r["Error"]
                 else:
                     failures.pop(key(r), None)
+
+    # Links already checked by ear or by name and found to be the wrong song.
+    rejected = set()
+    if os.path.exists(args.rejected):
+        with open(args.rejected, newline="", encoding="utf-8-sig") as f:
+            rejected = {key(r) + (r["URL"],) for r in csv.DictReader(f)}
 
     rows = []
     with open(args.links, newline="", encoding="utf-8-sig") as f:
@@ -137,6 +146,10 @@ def main():
                 problem = "Doubtful match: title differs from the original"
             else:
                 problem = link["Match"]
+
+            if k + (link["URL"],) in rejected:
+                problem = "Link was the wrong song"
+                link = {**link, "URL": "", "Video Title": "", "Video Minutes": ""}
 
             query = f"{link['Artist']} {link['Title']}".strip()
             rows.append({

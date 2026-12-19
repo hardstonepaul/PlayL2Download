@@ -184,3 +184,8 @@ Claude will return a list of URLs.
 Copy the URLs into MediaHuman YouTube to MP3 Converter and download.
 
 Repeat steps 3–5 for each chunk until all songs are recovered.
+
+## Phone app
+
+`app/` holds an Android app (Flutter) that does the same for a pasted playlist link.
+See [app/README.md](app/README.md).
